@@ -78,6 +78,21 @@ audit_arguments=(--file desktop/src-tauri/Cargo.lock --deny unmaintained --deny 
 for advisory in "${desktop_ignores[@]}"; do
   audit_arguments+=(--ignore "$advisory")
 done
+
+# RUSTSEC-2026-0620 affects curve25519-dalek 4.1.3 (locked through
+# foregather-kit and spake2) only when a nightly compiler builds it and it runs
+# on an AVX-512 x86_64 CPU.  Keep the exception only while the toolchain is
+# stable and 4.1.3 is the locked version.  See docs/DEPENDENCY-RISK.md.
+if grep -q 'nightly' rust-toolchain.toml; then
+  echo 'curve25519-dalek AVX-512 exception requires a stable toolchain; see docs/DEPENDENCY-RISK.md' >&2
+  exit 1
+fi
+dalek_versions="$(awk '/^name = "curve25519-dalek"$/ { getline; gsub(/^version = "|"$/, ""); print }' desktop/src-tauri/Cargo.lock | sort -u)"
+if [[ "$dalek_versions" != "4.1.3" ]]; then
+  echo 'curve25519-dalek AVX-512 exception no longer matches the reviewed lock; see docs/DEPENDENCY-RISK.md' >&2
+  exit 1
+fi
+audit_arguments+=(--ignore RUSTSEC-2026-0620)
 cargo audit "${audit_arguments[@]}"
 
 # Yanked crates cannot be ignored per advisory, so any yanked desktop
