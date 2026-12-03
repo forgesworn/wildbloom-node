@@ -90,3 +90,15 @@ script ignores that one advisory only after checking that every locked
 `webpki-roots` in both lockfiles is the 0.26.11 shim or 1.0.10 or later, so a
 locked 1.x older than the fix still fails CI.  Drop the ignore once neither
 lockfile contains 0.26.11.
+
+## The curve25519-dalek AVX-512 backend
+
+RUSTSEC-2026-0620 reports wrong scalar multiplication results from
+`curve25519-dalek`'s AVX-512 backend on attacker-chosen points.  The desktop
+lockfile carries 4.1.3 through `foregather-kit` and `spake2`; only 5.1.0 and
+later are patched.  In 4.1.3 that backend is compiled only by a nightly
+compiler and selected only on x86_64 CPUs with `avx512ifma` and `avx512vl`.
+`rust-toolchain.toml` pins a stable release, which the advisory names as the
+workaround.  The audit script ignores this one advisory only while the
+toolchain is not nightly and 4.1.3 is the only locked version.  Drop the
+ignore once `foregather-kit` moves to 5.1 or later.
