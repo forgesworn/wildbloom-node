@@ -10,6 +10,8 @@ Private owner/friend nodes remain unpublished by default.
 Run your own Blossom storage with Tor when you need easy private reachability,
 or use your own HTTPS setup when you do not.
 
+**Needs:** Rust 1.89+ or the desktop app, on a machine you run. Tor, your own HTTPS or local-only; Nostr-signed authorisation. Lightning only for optional paid storage allowance.
+
 Wildbloom Node is a small, cross-platform Blossom server.  It stores blobs on
 your disk by SHA-256 and accepts only tightly scoped Nostr authorisation.  Tor
 is an optional transport, not a storage requirement.  The same node can use a
