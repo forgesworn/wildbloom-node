@@ -6,6 +6,8 @@
 > Blossom node, reachable over a persistent Tor onion or an operator-managed
 > HTTPS origin.
 
+Needs: Rust 1.89+ or the desktop app, on a machine you run. Tor, your own HTTPS or local-only; Nostr-signed authorisation. Lightning only for optional paid storage allowance.
+
 Wildbloom Node is for people who want to hold their own Nostr-addressed blobs
 rather than trust a third-party Blossom host. It stores blobs on disk by
 SHA-256, accepts only tightly scoped Nostr authorisation (BUD-11), and lets
