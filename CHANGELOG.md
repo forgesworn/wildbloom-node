@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.16 preview - 2026-12-10
 
 - Update Shelter Kit to 0.6.2. An uploaded Android package is now described
   as `<sha256>.apk` rather than `<sha256>.bin`, on the ordinary upload path
@@ -242,7 +242,7 @@
 - Include the native macOS desktop lifecycle acceptance suite in CI. Preview
   signing and physical-device limitations remain unchanged.
 
-## Unreleased
+## 0.3.16 preview - 2026-12-10
 
 - WILDBLOOM_SERVER_NAME accepts a comma-separated list, matching --allow-pubkey and --friend-grant.
 - Add `wildbloomd replicas run --policy-dir --state-root`: one process
