@@ -951,7 +951,10 @@ mod tests {
     fn descriptor_extension_covers_android_packages() {
         // Must stay in step with shelter-kit's table: publishers such as zsp
         // compare the descriptor URL with `<server>/<sha256>.<ext>`.
-        assert_eq!(extension_for("application/vnd.android.package-archive"), "apk");
+        assert_eq!(
+            extension_for("application/vnd.android.package-archive"),
+            "apk"
+        );
         assert_eq!(extension_for("application/octet-stream"), "bin");
     }
 }
