@@ -44,6 +44,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEwQUMxRDZERUI0NjkyQzcKUldUSGtrYnJiUjJzRU03dVJhbFowMUZrb2lkdGpkY091bWQyQklXVE5lclBzOWFWSmRJYjBmZDYK",
       "endpoints": [
+        "https://dl.forgesworn.dev/wildbloom-node/latest.json",
         "https://github.com/forgesworn/wildbloom-node/releases/latest/download/latest.json"
       ],
       "windows": {
