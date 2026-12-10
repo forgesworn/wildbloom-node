@@ -256,6 +256,7 @@ fn extension_for(content_type: &str) -> &'static str {
         "application/json" => "json",
         "text/markdown" => "md",
         "text/plain" => "txt",
+        "application/vnd.android.package-archive" => "apk",
         _ => "bin",
     }
 }
@@ -939,5 +940,21 @@ impl Grants {
             .headers_mut()
             .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         Ok(response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extension_for;
+
+    #[test]
+    fn descriptor_extension_covers_android_packages() {
+        // Must stay in step with shelter-kit's table: publishers such as zsp
+        // compare the descriptor URL with `<server>/<sha256>.<ext>`.
+        assert_eq!(
+            extension_for("application/vnd.android.package-archive"),
+            "apk"
+        );
+        assert_eq!(extension_for("application/octet-stream"), "bin");
     }
 }
