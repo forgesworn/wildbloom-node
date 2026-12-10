@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- Group mode now describes an uploaded Android package as `<sha256>.apk`
-  rather than `<sha256>.bin`. Publishers such as zsp compare the descriptor
-  URL with the one they expect and refused the upload. The ordinary upload
-  path follows with the next Shelter Kit update. Existing `.bin` URLs still
-  resolve.
+- Update Shelter Kit to 0.6.2. An uploaded Android package is now described
+  as `<sha256>.apk` rather than `<sha256>.bin`, on the ordinary upload path
+  and in group mode alike. Publishers such as zsp compare the descriptor URL
+  with the one they expect and refused the upload. Existing `.bin` URLs still
+  resolve. No schema change.
+- Move `serde_json` to 1.0.157 for RUSTSEC-2026-0659, -0649 and -0650, and
+  replace the yanked `serde` 1.0.229 and `ecdsa` 0.17.0 with 1.0.230 and
+  0.17.1, in both lockfiles.
 
 ## 0.3.15 preview - 2026-11-17
 

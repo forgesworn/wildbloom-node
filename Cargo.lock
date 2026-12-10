@@ -2329,8 +2329,8 @@ dependencies = [
 
 [[package]]
 name = "shelter-kit"
-version = "0.6.1"
-source = "git+https://github.com/forgesworn/shelter-kit?tag=v0.6.1#6ad89f1f281af14410f637f5a3e5f32fc6fae3a9"
+version = "0.6.2"
+source = "git+https://github.com/forgesworn/shelter-kit?tag=v0.6.2#b4e95949db621cbfd103305b2149c7655270ea53"
 dependencies = [
  "axum",
  "base64 0.23.1",
