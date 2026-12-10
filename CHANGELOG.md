@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Group mode now describes an uploaded Android package as `<sha256>.apk`
+  rather than `<sha256>.bin`. Publishers such as zsp compare the descriptor
+  URL with the one they expect and refused the upload. The ordinary upload
+  path follows with the next Shelter Kit update. Existing `.bin` URLs still
+  resolve.
+
 ## 0.3.15 preview - 2026-11-17
 
 - Update Shelter Kit to 0.6.1: HTML, SVG and XML download as opaque attachments
