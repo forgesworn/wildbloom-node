@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Update Shelter Kit to 0.6.3. With `--direct-https-mirrors`, a mirror origin
+  that resolves only to Teredo or other `2001::/23` protocol assignments, 6to4
+  `2002::/16` or the documentation prefix `3fff::/20` is now refused, as replica
+  transport already does. No schema change.
+
 ## 0.3.16 preview - 2026-12-10
 
 - Update Shelter Kit to 0.6.2. An uploaded Android package is now described
