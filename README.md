@@ -125,11 +125,12 @@ remain release evidence rather than assumptions.
 ## Install and run
 
 The desktop application is the intended consumer install. Try the
-[signed Mac preview](https://github.com/forgesworn/wildbloom-node/releases/tag/v0.3.16-preview.2)
-or [Windows/Linux previews](https://github.com/forgesworn/wildbloom-node/releases/tag/v0.3.16-preview.1),
+[signed Mac 0.3.16 preview](https://github.com/forgesworn/wildbloom-node/releases/tag/v0.3.16-preview.2)
+or [Windows and Linux 0.3.17 previews](https://github.com/forgesworn/wildbloom-node/releases/tag/v0.3.17-preview.1),
 or build from a revision you have reviewed. The releases include checksums and
-exact validation scope. Windows packages remain unsigned; Mac packages are
-manual installs with [signing evidence and remaining gates](docs/MACOS-SIGNING-2026-10-06.md).
+exact validation scope. Windows and Linux packages are unsigned. The Mac
+preview predates Drop’s save confirmation change. It is a manual install
+with [signing evidence and remaining gates](docs/MACOS-SIGNING-2026-10-06.md).
 
 ### Build the desktop preview from source
 
