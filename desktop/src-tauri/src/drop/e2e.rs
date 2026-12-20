@@ -580,7 +580,7 @@ async fn downloaded_state(host: &TestHost) -> ShareState {
     .await
 }
 
-const DOWNLOADED: &[u8] = br#"{"v":1,"event":"downloaded"}"#;
+const DOWNLOADED: &[u8] = br#"{"v":2,"event":"save-confirmed"}"#;
 
 fn rand_bytes() -> [u8; 32] {
     let mut bytes = [0u8; 32];
@@ -1112,7 +1112,7 @@ async fn drop_end_to_end() {
     host.shares.lock().unwrap().clear();
     engine.share_start(&id, false).unwrap();
     let mut received = receive_share(&engine, &host, &id, &relay_api).await;
-    received.reply(br#"{"v":2,"event":"downloaded"}"#).await;
+    received.reply(br#"{"v":1,"event":"downloaded"}"#).await;
     let settled = until("sent, no longer awaiting", 30, || {
         host.shares
             .lock()
@@ -2592,12 +2592,56 @@ async fn drop_share_to_the_get_page() {
     .await;
     eprintln!("e2e-get: receipt received from the page");
     let downloaded = handoff_file(&handoff, "downloaded.json", 120).await;
-    assert_eq!(downloaded["sha256"].as_str().unwrap(), expected);
-    assert_eq!(downloaded["bytes"].as_u64().unwrap(), plain.len() as u64);
-    assert_eq!(downloaded["name"].as_str().unwrap(), "Quarterly report.pdf");
-    eprintln!("e2e-get: the page saved the exact bytes");
+    let outcome = downloaded["outcome"].as_str().unwrap();
+    assert!(matches!(outcome, "close" | "confirm" | "lost" | "legacy"));
+    if outcome != "close" {
+        assert_eq!(downloaded["sha256"].as_str().unwrap(), expected);
+        assert_eq!(downloaded["bytes"].as_u64().unwrap(), plain.len() as u64);
+        assert_eq!(downloaded["name"].as_str().unwrap(), "Quarterly report.pdf");
+        eprintln!("e2e-get: the page saved the exact bytes");
+    }
+    if outcome == "legacy" {
+        until("legacy hand-off ignored", 30, || {
+            host.shares
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|s| s.state == "sent" && s.awaiting_download == Some(false))
+                .cloned()
+        })
+        .await;
+    }
     let share = engine.index.share(&id).unwrap().unwrap();
-    engine.stop_sharing(&id).await.unwrap();
+    assert_eq!(share.downloaded_at, None);
+    assert!(
+        client::head(&svc.http, &svc.online, &share.sha256)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    std::fs::write(handoff.join("retained.json"), "{}").unwrap();
+    if outcome == "confirm" {
+        let confirmed = downloaded_state(&host).await;
+        assert_eq!(confirmed.copy, Some("deleted"));
+    } else {
+        if outcome == "lost" {
+            handoff_file(&handoff, "lost.json", 60).await;
+        }
+        let current = engine.index.share(&id).unwrap().unwrap();
+        assert_eq!(
+            (current.state.as_str(), current.downloaded_at),
+            ("sent", None)
+        );
+        assert_eq!(current.delete_at, share.delete_at);
+        assert_eq!(row(&engine, &id).unwrap().downloaded_at, None);
+        assert!(
+            client::head(&svc.http, &svc.online, &share.sha256)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        engine.stop_sharing(&id).await.unwrap();
+    }
     assert_eq!(
         client::head(&svc.http, &svc.online, &share.sha256)
             .await
@@ -2605,7 +2649,7 @@ async fn drop_share_to_the_get_page() {
         None
     );
     std::fs::write(handoff.join("stopped.json"), "{}").unwrap();
-    eprintln!("e2e-get: stop sharing deleted the shared copy");
+    eprintln!("e2e-get: checked retention and final deletion for {outcome}");
 }
 
 /// The loopback services for the native "Receive a file" acceptance,

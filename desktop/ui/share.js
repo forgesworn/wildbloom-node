@@ -187,6 +187,12 @@
       case 'check':
         topNodes = links(p.state === 'check');
         if (p.state === 'check') topNodes.push(stepCheck(p));
+        if (p.expirySeconds && p.afterDownload) {
+          const hours = p.expirySeconds / 3600;
+          const life = hours === 1 ? '1 hour' : hours === 168 ? '7 days' : hours + ' hours';
+          const early = p.afterDownload === 'delete' ? ', or earlier if they confirm saving it' : '';
+          topNodes.push(h('p', { class: 'share-hint' }, `This computer needs to be on to delete the shared copy after ${life}${early}.`));
+        }
         if (p.state === 'ready') statusLine(session, 'muted', 'pending', 'Waiting for them to open the link', true);
         else if (p.state === 'opened') statusLine(session, 'accent', 'check', "They've opened the link.", true);
         else statusLine(session, 'accent', 'check', "They've opened the link.", true);
@@ -224,15 +230,15 @@
           ? `Wildbloom deletes the shared copy at ${deleteAt}, or sooner if you stop sharing. This computer needs to be on to delete it.`
           : 'Wildbloom deletes the shared copy after 24 hours, or sooner if you stop sharing. This computer needs to be on to delete it.';
         const needsOn = 'This computer needs to be on to delete it.';
-        const deleteWith = (at) => `Wildbloom deletes the shared copy once they've downloaded it, or ${at ? `by ${at}` : 'when it expires'}. ${needsOn}`;
+        const deleteWith = (at) => `Wildbloom deletes the shared copy once they confirm saving it, or ${at ? `by ${at}` : 'when it expires'}. ${needsOn}`;
         const keepWith = (at) => (at ? `Wildbloom deletes the shared copy at ${at}, or sooner if you stop sharing. ${needsOn}` : keepText);
         const deleteText = deleteWith(deleteAt);
         const deletedText = 'The shared copy is deleted, so the link no longer works.';
         const deletingText = `Wildbloom deletes the shared copy when it can reach your online node. ${needsOn}`;
         const lines = {
-          waiting: 'Sent. Waiting for them to download it.',
-          ready: `They can download ${row.name} now.`,
-          downloaded: `Downloaded at ${timeOf(p.downloadedAt || Date.now() / 1000)}.`,
+          waiting: 'Sent. Waiting for them to confirm saving it.',
+          ready: 'They may have saved it. No confirmation received.',
+          downloaded: `They confirmed saving it at ${timeOf(p.downloadedAt || Date.now() / 1000)}.`,
         };
         let statusArgs;
         let body;
@@ -246,7 +252,7 @@
           statusArgs = ['muted', 'pending', lines.waiting];
           body = p.afterDownload === 'keep' ? keepText : deleteText;
         } else {
-          statusArgs = ['success', 'check', lines.ready];
+          statusArgs = ['muted', 'pending', lines.ready];
           body = keepText;
         }
         statusLine(session, ...statusArgs, false, Object.values(lines));

@@ -759,6 +759,32 @@ mod tests {
     }
 
     #[test]
+    fn reserved_from_drop_draft_stays_out_of_v1() {
+        let data = include_bytes!("../../../../../vectors/from-drop-draft.json");
+        assert_eq!(
+            crate::drop::hex_lower(&Sha256::digest(data)),
+            "3253749fc84ae0b070afb81555f4fa726f5262c4ef42a0234199c8370b949014"
+        );
+        let fixture: Value = serde_json::from_slice(data).unwrap();
+        let allow = allowlist(&fixture);
+        for vector in fixture["v1Refusals"].as_array().unwrap() {
+            let cx = Context {
+                from: side(vector["from"].as_str().unwrap()),
+                index: vector["index"].as_u64().unwrap() as usize,
+                ice_allowlist: &allow,
+                max: Some(MAX_FILE_BYTES),
+            };
+            let refusal = decode(vector["text"].as_str().unwrap().as_bytes(), &cx)
+                .map(|m| m.event())
+                .expect_err("reserved direction");
+            assert_eq!(
+                refusal.stop.as_str(),
+                vector["stopReason"].as_str().unwrap()
+            );
+        }
+    }
+
+    #[test]
     fn the_vector_limits_are_the_codes() {
         let fixture = vectors();
         assert_eq!(fixture["profile"], PROFILE);
