@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.17 preview - 2026-12-20
+
+- Drop now waits for the recipient to confirm they have saved the file
+  before deleting a shared copy early. A click on Download in an older
+  recipient page leaves the copy available until its expiry. The owner's
+  original is unaffected.
 
 - Update Shelter Kit to 0.6.3. With `--direct-https-mirrors`, a mirror origin
   that resolves only to Teredo or other `2001::/23` protocol assignments, 6to4
