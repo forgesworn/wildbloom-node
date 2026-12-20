@@ -904,7 +904,9 @@
     const percent = Number.isFinite(row.progress) ? `${Math.round(row.progress)}%` : null;
     const joined = (lead, detail) => (detail ? `${lead}, ${detail}.` : `${lead}.`);
     const item = (props) => ({ ...props, spoken: props.spoken || joined(props.lead, props.detail) });
-    const downloaded = row.downloadedAt ? `Downloaded at ${until(row.downloadedAt)}.` : '';
+    // Historical rows include v1 browser hand-offs. Only a live v2
+    // confirmation can be described as the person confirming a save.
+    const downloaded = row.downloadedAt ? `Download reported at ${until(row.downloadedAt)}.` : '';
     switch (row.state) {
       case 'encrypting': return item({ icon: 'refresh', spin: true, tone: 'accent', lead: 'Encrypting', detail: percent, bar: true, bar_label: `Encrypting ${row.name}` });
       case 'queued': return item({ icon: 'ring', tone: 'muted', lead: '1 copy', detail: 'copying online next' });
@@ -922,14 +924,14 @@
       case 'shared':
         if (row.downloadedAt) {
           const kept = until(row.sharedUntil);
-          return { icon: 'check', tone: 'success', lead: 'Downloaded', detail: `kept until ${kept}`, spoken: `${downloaded} Shared copy kept until ${kept}.` };
+          return { icon: 'check', tone: 'success', lead: 'Download reported', detail: `kept until ${kept}`, spoken: `${downloaded} Shared copy kept until ${kept}.` };
         }
         return { icon: 'share', tone: 'accent', lead: 'Shared', detail: `until ${until(row.sharedUntil)}`, spoken: `Shared until ${until(row.sharedUntil)}.` };
       case 'stop_pending':
-        if (row.downloadedAt) return { icon: 'pending', tone: 'muted', lead: 'Downloaded', detail: 'deleting the shared copy when online', spoken: `${downloaded} The shared copy will be deleted when your online node is back.` };
+        if (row.downloadedAt) return { icon: 'pending', tone: 'muted', lead: 'Download reported', detail: 'deleting the shared copy when online', spoken: `${downloaded} The shared copy will be deleted when your online node is back.` };
         return { icon: 'pending', tone: 'muted', lead: 'Sharing stopped', detail: 'deleting the shared copy when online', spoken: 'Sharing stopped. The shared copy will be deleted when your online node is back.' };
       case 'sharing_ended':
-        if (row.downloadedAt) return { icon: 'check', tone: 'success', lead: 'Downloaded', detail: until(row.downloadedAt), spoken: `${downloaded} Shared copy deleted.` };
+        if (row.downloadedAt) return { icon: 'check', tone: 'success', lead: 'Download reported', detail: until(row.downloadedAt), spoken: `${downloaded} Shared copy deleted.` };
         return { icon: 'share', tone: 'muted', lead: 'Sharing ended', detail: until(row.sharingEnded), spoken: `Sharing ended at ${until(row.sharingEnded)}.` };
       case 'share_owner_only': return { icon: 'alert', tone: 'warning', lead: 'Shared', detail: "only your online node's owner can delete it now", spoken: "Shared. Only your online node's owner can delete the shared copy now." };
       case 'not_kept': return item({ icon: 'alert', tone: 'warning', lead: 'Not kept', detail: notKeptReason(row) });

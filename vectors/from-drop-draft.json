@@ -1,0 +1,93 @@
+{
+  "status": "draft",
+  "iceAllowlist": [
+    "stun:ice.example:3478"
+  ],
+  "v1Refusals": [
+    {
+      "from": "drop",
+      "index": 0,
+      "text": "{\"dir\":\"from-drop\",\"event\":\"invite\",\"hide\":false,\"ice\":[{\"credential\":\"\",\"urls\":[\"stun:ice.example:3478\"],\"username\":\"\"}],\"id\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"max\":250000000,\"v\":1}",
+      "stopReason": "unsupported"
+    },
+    {
+      "from": "page",
+      "index": 0,
+      "text": "{\"event\":\"ready\",\"max\":100,\"v\":1}",
+      "stopReason": "failed"
+    },
+    {
+      "from": "drop",
+      "index": 1,
+      "text": "{\"event\":\"manifest\",\"name\":\"photo.jpg\",\"size\":100,\"type\":\"image/jpeg\",\"v\":1}",
+      "stopReason": "failed"
+    },
+    {
+      "from": "page",
+      "index": 1,
+      "text": "{\"event\":\"accept\",\"v\":1}",
+      "stopReason": "failed"
+    },
+    {
+      "from": "page",
+      "index": 1,
+      "text": "{\"event\":\"decline\",\"v\":1}",
+      "stopReason": "failed"
+    }
+  ],
+  "traces": [
+    {
+      "case": "decline",
+      "steps": [
+        "drop.0.invite",
+        "page.0.ready",
+        "drop.1.manifest",
+        "page.1.decline"
+      ],
+      "peers": false,
+      "result": "declined"
+    },
+    {
+      "case": "restart",
+      "steps": [
+        "drop.0.invite",
+        "page.0.ready",
+        "drop.1.manifest",
+        "page.1.accept",
+        "drop.2.offer",
+        "page.2.answer",
+        "drop.3.restart",
+        "page.3.restart-answer",
+        "drop.END",
+        "page.KEPT"
+      ],
+      "peers": true,
+      "result": "kept"
+    },
+    {
+      "case": "lost-ack",
+      "steps": [
+        "drop.0.invite",
+        "page.0.ready",
+        "drop.1.manifest",
+        "page.1.accept",
+        "drop.2.offer",
+        "page.2.answer",
+        "drop.END",
+        "disconnected"
+      ],
+      "peers": true,
+      "result": "unknown"
+    },
+    {
+      "case": "early-offer",
+      "steps": [
+        "drop.0.invite",
+        "page.0.ready",
+        "drop.1.offer"
+      ],
+      "peers": false,
+      "result": "failed"
+    }
+  ]
+}

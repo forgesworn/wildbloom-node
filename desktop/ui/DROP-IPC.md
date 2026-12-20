@@ -256,7 +256,10 @@ After a restore, if listing or decrypting fails once the computer is approved, R
 `awaitingDownload: true` and keeps listening, in the background whether or not the sheet is
 open, until the live session's deadline (the same 600 s window as the link, counted from
 when it was made). The recipient's page sends one confirmation on the same encrypted channel
-once it has saved the file. Then:
+only after the person chooses **I've saved it**. The reply is
+`{"v":2,"event":"save-confirmed"}`. The legacy v1 `downloaded` reply only
+recorded a click. Both mixed-version combinations ignore the unrecognised
+reply and retain the copy until expiry or manual stop. After confirmation:
 
 - Rust records the time on the share and emits `downloaded` with `downloadedAt` and `copy`,
   plus `drop://file` for the row (with `downloadedAt`), even when no sheet is open.

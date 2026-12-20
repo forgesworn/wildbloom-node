@@ -264,7 +264,10 @@ pub struct ShareState {
     /// `sent`: whether a download confirmation can still arrive.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub awaiting_download: Option<bool>,
-    /// `sent`: `delete` or `keep`, the policy this share was sent with.
+    /// The lifetime shown before the owner confirms the words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expiry_seconds: Option<u64>,
+    /// `delete` or `keep`, the policy used for this share.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after_download: Option<&'static str>,
     /// `downloaded`: when the recipient confirmed it.
@@ -290,6 +293,7 @@ impl ShareState {
             delete_at: None,
             awaiting_download: None,
             after_download: None,
+            expiry_seconds: None,
             downloaded_at: None,
             copy: None,
         }

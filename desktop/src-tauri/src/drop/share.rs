@@ -7,7 +7,7 @@
 //!
 //! After the receipt the flow keeps listening, until the same session
 //! deadline, for one `foregather-transfer-reply/1` reply: the recipient's page
-//! sends `{"v":1,"event":"downloaded"}` once it has saved the file.  The relay
+//! sends `{"v":2,"event":"save-confirmed"}` after explicit confirmation.  The relay
 //! can withhold that reply but cannot forge it, so only an authenticated reply
 //! that matches exactly counts; a missing one changes nothing.
 //!
@@ -118,9 +118,9 @@ impl SharingPolicy {
     }
 }
 
-/// The recipient page's reply, `{"v":1,"event":"downloaded"}`, read strictly:
-/// a JSON object with exactly these two members (no duplicates), `v` the
-/// integer 1.  Anything else is no confirmation.
+/// Only an explicit save confirmation allows early deletion. The legacy
+/// downloaded event indicated a download click and must leave expiry intact.
+/// Require an object with exactly two fields, including the integer version 2.
 fn is_downloaded_reply(bytes: &[u8]) -> bool {
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -131,7 +131,7 @@ fn is_downloaded_reply(bytes: &[u8]) -> bool {
     // An object only: the struct would also take the array `[1,"downloaded"]`.
     bytes.trim_ascii_start().first() == Some(&b'{')
         && serde_json::from_slice::<Reply>(bytes)
-            .is_ok_and(|reply| reply.v == 1 && reply.event == "downloaded")
+            .is_ok_and(|reply| reply.v == 2 && reply.event == "save-confirmed")
 }
 
 /// A shared copy being made: its key is in the keychain and its blob may be
@@ -177,7 +177,7 @@ struct Sent {
 }
 
 impl Sent {
-    /// Whether the recipient's packet is its authenticated `downloaded`
+    /// Whether the recipient's packet is its authenticated `save-confirmed`
     /// reply to this transfer.
     fn confirms_download(&mut self, packet: Vec<u8>) -> bool {
         let Ok(packet) = String::from_utf8(packet) else {
@@ -765,12 +765,16 @@ impl Engine {
             Ok(opened) => opened,
             Err(reason) => return ended(reason),
         };
+        // Keep the terms shown before the owner confirms the words.
+        let policy = SharingPolicy::load(&self.index);
         let announce = |name: &'static str, check: Option<Vec<String>>| {
             let mut state = ShareState::new(id, name);
             state.link = Some(live.link.clone());
             state.words = Some(live.words.clone());
             state.expires_at = Some(live.expires_at);
             state.check_words = check;
+            state.after_download = Some(policy.after_download());
+            state.expiry_seconds = Some(policy.expiry_seconds);
             self.emit_share(state);
         };
         announce("ready", None);
@@ -778,7 +782,7 @@ impl Engine {
         // 3. Pairing, words, send and receipt, all inside the 600 s window.
         let deadline = live.deadline();
         let flow = self.pair_and_send(
-            id, &file, &copy, &node, &live, session, secret, &verify, &announce,
+            id, &file, &copy, &node, &live, session, secret, &verify, policy, &announce,
         );
         let mut sent = match tokio::time::timeout_at(deadline, flow).await {
             Err(_) => return ended(Ended::Expired),
@@ -826,12 +830,11 @@ impl Engine {
         session: Session,
         secret: PairingSecret,
         verify: &VerifySlot,
+        policy: SharingPolicy,
         announce: &(dyn Fn(&'static str, Option<Vec<String>>) + Sync),
     ) -> Result<Sent, Ended> {
         let mut channel = pairing::pair(live, session, secret, verify, announce).await?;
         self.emit_share(ShareState::new(id, "sending"));
-        // The settings as they are when the file is sent.
-        let policy = SharingPolicy::load(&self.index);
         let sent_at = now();
         let delete_at = sent_at + policy.expiry_seconds;
         let sha = parse_sha256(&copy.sha256).ok_or(Ended::Node)?;
@@ -916,19 +919,22 @@ mod tests {
 
     #[test]
     fn only_the_exact_downloaded_reply_confirms() {
-        assert!(is_downloaded_reply(br#"{"v":1,"event":"downloaded"}"#));
+        assert!(is_downloaded_reply(br#"{"v":2,"event":"save-confirmed"}"#));
+        // Old pages confirmed the click even when the browser blocked saving.
+        assert!(!is_downloaded_reply(br#"{"v":1,"event":"downloaded"}"#));
+        assert!(!is_downloaded_reply(br#"{"v":2,"event":"downloaded"}"#));
         // Member order and JSON whitespace do not matter.
         assert!(is_downloaded_reply(
-            b" {\"event\": \"downloaded\",\n \"v\": 1} "
+            b" {\"event\": \"save-confirmed\",\n \"v\": 2} "
         ));
         for wrong_version in [
-            br#"{"v":2,"event":"downloaded"}"#.as_slice(),
-            br#"{"v":0,"event":"downloaded"}"#,
-            br#"{"v":-1,"event":"downloaded"}"#,
-            br#"{"v":1.0,"event":"downloaded"}"#,
-            br#"{"v":"1","event":"downloaded"}"#,
-            br#"{"v":true,"event":"downloaded"}"#,
-            br#"{"event":"downloaded"}"#,
+            br#"{"v":1,"event":"save-confirmed"}"#.as_slice(),
+            br#"{"v":0,"event":"save-confirmed"}"#,
+            br#"{"v":-1,"event":"save-confirmed"}"#,
+            br#"{"v":2.0,"event":"save-confirmed"}"#,
+            br#"{"v":"1","event":"save-confirmed"}"#,
+            br#"{"v":true,"event":"save-confirmed"}"#,
+            br#"{"event":"save-confirmed"}"#,
         ] {
             assert!(
                 !is_downloaded_reply(wrong_version),
@@ -937,11 +943,11 @@ mod tests {
             );
         }
         for unknown_event in [
-            br#"{"v":1,"event":"opened"}"#.as_slice(),
-            br#"{"v":1,"event":"Downloaded"}"#,
-            br#"{"v":1,"event":"downloaded "}"#,
-            br#"{"v":1,"event":null}"#,
-            br#"{"v":1}"#,
+            br#"{"v":2,"event":"opened"}"#.as_slice(),
+            br#"{"v":2,"event":"Downloaded"}"#,
+            br#"{"v":2,"event":"save-confirmed "}"#,
+            br#"{"v":2,"event":null}"#,
+            br#"{"v":2}"#,
         ] {
             assert!(
                 !is_downloaded_reply(unknown_event),
@@ -951,18 +957,18 @@ mod tests {
         }
         for junk in [
             b"".as_slice(),
-            b"downloaded",
+            b"save-confirmed",
             b"null",
             b"{}",
             b"\xff\xfe{",
-            br#"[1,"downloaded"]"#,
-            br#""{\"v\":1,\"event\":\"downloaded\"}""#,
-            br#"{"v":1,"event":"downloaded"}x"#,
-            br#"{"v":1,"event":"downloaded"}{"v":1,"event":"downloaded"}"#,
-            br#"{"v":1,"event":"downloaded","at":1900000000}"#,
-            br#"{"v":1,"v":1,"event":"downloaded"}"#,
-            br#"{"v":1,"event":"downloaded","event":"downloaded"}"#,
-            br#"{"v":1,"event":"downloaded""#,
+            br#"[1,"save-confirmed"]"#,
+            br#""{\"v\":2,\"event\":\"save-confirmed\"}""#,
+            br#"{"v":2,"event":"save-confirmed"}x"#,
+            br#"{"v":2,"event":"save-confirmed"}{"v":2,"event":"save-confirmed"}"#,
+            br#"{"v":2,"event":"save-confirmed","at":1900000000}"#,
+            br#"{"v":2,"v":2,"event":"save-confirmed"}"#,
+            br#"{"v":2,"event":"save-confirmed","event":"save-confirmed"}"#,
+            br#"{"v":2,"event":"save-confirmed""#,
         ] {
             assert!(
                 !is_downloaded_reply(junk),
@@ -1021,7 +1027,7 @@ mod tests {
 
     #[test]
     fn the_reply_counts_only_through_the_channel_and_for_this_transfer() {
-        let downloaded = br#"{"v":1,"event":"downloaded"}"#;
+        let downloaded = br#"{"v":2,"event":"save-confirmed"}"#;
         // The recipient's page: its reply at packet sequence 1.
         let (mut sent, mut theirs, received) = sent_with_recipient();
         let reply = theirs
@@ -1029,7 +1035,7 @@ mod tests {
             .unwrap();
         assert!(sent.confirms_download(reply.into_bytes()));
 
-        // Another reply than "downloaded" is no confirmation.
+        // Any reply other than "save-confirmed" is no confirmation.
         let (mut sent, mut theirs, received) = sent_with_recipient();
         let reply = theirs
             .seal(

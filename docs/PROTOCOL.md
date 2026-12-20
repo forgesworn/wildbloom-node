@@ -417,7 +417,7 @@ session therefore exposes no address and allocates nothing on a TURN server.
 
 | Member | Rule |
 | --- | --- |
-| `dir` | `"to-drop"`: the page sends the file to Drop.  `"from-drop"` is reserved for Drop sending to the page; its message order is not specified yet.  A page refuses a direction it does not implement with `unsupported`; the `send` page implements only `to-drop` |
+| `dir` | `"to-drop"`: the page sends the file to Drop.  `"from-drop"` is reserved for Drop sending to the page; the [proposed order](FROM-DROP-DRAFT.md) is unimplemented.  A page refuses a direction it does not implement with `unsupported`; the `send` page implements only `to-drop` |
 | `hide` | `true` when Drop uses relay-only ICE and its address is hidden behind TURN.  It only tells the page what to say |
 | `ice` | 1 to 4 servers, each exactly `{"credential","urls","username"}`.  `urls` holds 1 to 4 `stun:`, `turn:` or `turns:` URLs of at most 256 bytes.  An entry with any `turn:` or `turns:` URL has a `username` and a `credential` of 1 to 256 bytes each, without control characters.  An entry of `stun:` URLs only carries no credential: its `username` and `credential` are both exactly `""`.  Any other combination (a STUN-only entry with a credential, one field empty and one not, a TURN entry with an empty field) is malformed.  The list need not hold a TURN URL |
 | `id` | 16 random bytes in canonical unpadded base64url: the transfer's name in each app's own state.  It is never sent to a server, and is neither the relay locator nor a TURN username |

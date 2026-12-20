@@ -6,6 +6,7 @@
 //                       VITE_WILDBLOOM_PAIR_RELAY is http://127.0.0.1:5472/pair/v1/
 //   WILDBLOOM_E2E_HANDOFF   the folder the Rust test writes share.json into
 //   WILDBLOOM_BROWSER_EXECUTABLE   Chromium or Chrome (macOS default is Chrome)
+//   GET_OUTCOME         confirm (default), close, lost, or legacy (use old page)
 //   GET_SCREENS_DIR     optional: state screenshots
 //
 // Start this first, then run the Rust test with the same WILDBLOOM_E2E_HANDOFF.
@@ -36,7 +37,11 @@ async function waitFor(name, seconds = 180) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+const outcome = process.env.GET_OUTCOME ?? 'confirm';
+assert.ok(['confirm', 'close', 'lost', 'legacy'].includes(outcome));
 let upstream = null;
+let loseReply = false;
+let lostWrites = 0;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
 const relayLog = [];
 const server = createServer(async (request, response) => {
@@ -46,6 +51,11 @@ const server = createServer(async (request, response) => {
     relayLog.push(`${request.method} ${url.pathname.replace(/[A-Za-z0-9_-]{22}/u, '<locator>')}`);
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
+    if (loseReply && ['POST', 'PUT'].includes(request.method)) {
+      lostWrites++;
+      response.writeHead(502).end();
+      return;
+    }
     const headers = {};
     for (const name of ['authorization', 'content-type', 'accept']) if (request.headers[name]) headers[name] = request.headers[name];
     try {
@@ -106,21 +116,69 @@ try {
   await shot('r15-ready');
   process.stdout.write('ok  R15: the share details arrived and the receipt went back\n');
 
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
-  const bytes = readFileSync(await download.path());
-  await expectTitle('Downloaded');
-  await shot('r18-downloaded');
-  for (const origin of new Set(requests)) if (origin !== 'http://127.0.0.1:5472') blobOrigins.add(origin);
-  writeFileSync(join(handoff, 'downloaded.json'), JSON.stringify({
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-    bytes: bytes.length,
-    name: download.suggestedFilename(),
-  }));
-  assert.ok([...blobOrigins].every((origin) => /^http:\/\/(localhost|127\.0\.0\.1):\d+$/u.test(origin)), `only loopback origins: ${[...blobOrigins]}`);
-  process.stdout.write(`ok  R18: downloaded ${bytes.length} bytes as ${download.suggestedFilename()} from ${[...blobOrigins].join(', ')}\n`);
-
+  const writes = () => relayLog.filter(line => /^(POST|PUT) /u.test(line)).length;
+  const initial = writes();
+  if (outcome !== 'legacy') {
+    // Simulate the browser blocking the first save and the person dismissing
+    // the next. Observe both clicks without allowing a file to be written.
+    await page.evaluate(() => {
+      window.cancelled = 0;
+      document.addEventListener('click', event => {
+        if (event.target instanceof HTMLAnchorElement && event.target.download && window.cancelled < 2) {
+          event.preventDefault();
+          window.cancelled++;
+        }
+      });
+    });
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    await expectTitle('Check your downloads');
+    await page.getByRole('button', { name: 'Save again' }).click();
+    assert.equal(await page.evaluate(() => window.cancelled), 2);
+    assert.equal(writes(), initial);
+  }
+  if (outcome === 'close') {
+    await page.close();
+    assert.equal(writes(), initial);
+    writeFileSync(join(handoff, 'downloaded.json'), JSON.stringify({ outcome }));
+  } else {
+    const save = async name => {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()]);
+      return { bytes: readFileSync(await download.path()), name: download.suggestedFilename() };
+    };
+    const file = await save(outcome === 'legacy' ? 'Download' : 'Save again');
+    await expectTitle(outcome === 'legacy' ? 'Downloaded' : 'Check your downloads');
+    await shot('r18-downloaded');
+    if (outcome !== 'legacy') {
+      assert.deepEqual(await save('Save again'), file);
+      assert.equal(writes(), initial);
+    }
+    for (const origin of new Set(requests)) if (origin !== 'http://127.0.0.1:5472') blobOrigins.add(origin);
+    assert.ok([...blobOrigins].every(origin => /^http:\/\/(localhost|127\.0\.0\.1):\d+$/u.test(origin)));
+    writeFileSync(join(handoff, 'downloaded.json'), JSON.stringify({
+      outcome, sha256: createHash('sha256').update(file.bytes).digest('hex'),
+      bytes: file.bytes.length, name: file.name,
+    }));
+    process.stdout.write(`ok  R18: downloaded ${file.bytes.length} bytes\n`);
+  }
+  await waitFor('retained.json');
+  if (outcome === 'confirm' || outcome === 'lost') {
+    loseReply = outcome === 'lost';
+    const attempted = page.waitForResponse(r => ['POST', 'PUT'].includes(r.request().method()) && r.url().includes('/pair/v1/'));
+    const confirm = page.getByRole('button', { name: "I've saved it" });
+    await confirm.click();
+    const response = await attempted;
+    assert.equal(response.ok(), !loseReply);
+    assert.equal(await confirm.count(), 0);
+    assert.equal(lostWrites, loseReply ? 1 : 0);
+    assert.equal(writes(), initial + 1);
+    if (loseReply) {
+      await page.close();
+      writeFileSync(join(handoff, 'lost.json'), '{}');
+    }
+  }
   await waitFor('stopped.json');
-  process.stdout.write(`ok  relay requests seen: ${[...new Set(relayLog)].join('; ')}\n`);
+  assert.equal(writes(), initial + (outcome === 'close' ? 0 : 1));
+  process.stdout.write(`ok  recipient outcome ${outcome} and reply count\n`);
   await context.close();
   process.stdout.write('Drop to /get journey passed in real Chromium.\n');
 } finally {

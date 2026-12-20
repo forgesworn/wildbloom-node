@@ -865,8 +865,9 @@ scenario('share sheet: S3 to S7 happy path, copy buttons, focus, Escape, Done', 
   const page = await drop('list');
   await ready(page);
   const expiresAt = nowSeconds + 581;
-  await openShare(page, { state: 'ready', link: LINK, words: WORDS, expiresAt });
+  await openShare(page, { state: 'ready', link: LINK, words: WORDS, expiresAt, expirySeconds: 86400, afterDownload: 'delete' });
   const sheet = page.locator('dialog.sheet[open]');
+  assert.match(await visual(sheet), /delete the shared copy after 24 hours, or earlier if they confirm saving it/);
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Share holiday.jpg', 'focus starts on the heading');
   assert.equal(await sheet.getAttribute('aria-labelledby'), await sheet.locator('h2').getAttribute('id'));
   assert.equal(await sheet.locator('input[readonly]').inputValue(), LINK);
@@ -901,7 +902,7 @@ scenario('share sheet: S3 to S7 happy path, copy buttons, focus, Escape, Done', 
   assert.equal(await visual(sheet.locator('.share-slot')), 'Sending…');
   await emitShare(page, { state: 'sent', deleteAt: nowSeconds + 86400 });
   assert.equal(await text(sheet.locator('h2')), 'Share holiday.jpg', 'the heading keeps the file name');
-  assert.equal(await visual(sheet.locator('.share-slot')), 'They can download holiday.jpg now.');
+  assert.equal(await visual(sheet.locator('.share-slot')), 'They may have saved it. No confirmation received.');
   assert.match(await visual(sheet), new RegExp(`Wildbloom deletes the shared copy at ${clockTime(nowSeconds + 86400)} tomorrow, or sooner if you stop sharing\\. This computer needs to be on to delete it\\.`));
   assert.doesNotMatch(await visual(sheet), /Stopping can't take back/);
   assert.deepEqual(await sheet.locator('.dialog-actions button').allTextContents(), ['Stop sharing…', 'Done']);
@@ -1678,9 +1679,9 @@ scenario('declutter 14 and 15: downloaded rows and their menus', async () => {
   await ready(page);
   const until = clockTime(nowSeconds + 20 * 3600);
   const cases = {
-    f40: [`Downloaded · kept until ${until} tomorrow`, `Downloaded at ${clockTime(nowSeconds - 1080)} today. Shared copy kept until ${until} tomorrow.`, ['Share Again…', 'Stop Sharing…', 'Save a Copy…', 'Remove…']],
-    f41: [`Downloaded · ${clockTime(nowSeconds - 1080)} today`, `Downloaded at ${clockTime(nowSeconds - 1080)} today. Shared copy deleted.`, ['Share…', 'Save a Copy…', 'Remove…']],
-    f42: ['Downloaded · deleting the shared copy when online', `Downloaded at ${clockTime(nowSeconds - 1080)} today. The shared copy will be deleted when your online node is back.`, ['Save a Copy…']],
+    f40: [`Download reported · kept until ${until} tomorrow`, `Download reported at ${clockTime(nowSeconds - 1080)} today. Shared copy kept until ${until} tomorrow.`, ['Share Again…', 'Stop Sharing…', 'Save a Copy…', 'Remove…']],
+    f41: [`Download reported · ${clockTime(nowSeconds - 1080)} today`, `Download reported at ${clockTime(nowSeconds - 1080)} today. Shared copy deleted.`, ['Share…', 'Save a Copy…', 'Remove…']],
+    f42: ['Download reported · deleting the shared copy when online', `Download reported at ${clockTime(nowSeconds - 1080)} today. The shared copy will be deleted when your online node is back.`, ['Save a Copy…']],
   };
   assert.equal(clockTime(nowSeconds - 1080), '10:42');
   for (const [id, [visualText, spoken, menu]] of Object.entries(cases)) {
@@ -1750,12 +1751,12 @@ scenario('declutter 20 and 21: sent and downloaded copy', async () => {
   const buttons = (page) => page.locator('dialog.sheet .dialog-actions button').allTextContents();
   const keep = `Wildbloom deletes the shared copy at ${clockTime(nowSeconds + 86400)} tomorrow, or sooner if you stop sharing. This computer needs to be on to delete it.`;
   const cases = {
-    'share-s14': ['Sent. Waiting for them to download it.', `Wildbloom deletes the shared copy once they've downloaded it, or by ${clockTime(nowSeconds + 86400)} tomorrow. This computer needs to be on to delete it.`, ['Stop sharing…', 'Done']],
-    'share-s15': ['Sent. Waiting for them to download it.', keep, ['Stop sharing…', 'Done']],
-    'share-s7': ['They can download holiday.jpg now.', keep, ['Stop sharing…', 'Done']],
-    'share-s16': ['Downloaded at 11:00.', 'The shared copy is deleted, so the link no longer works.', ['Done']],
-    'share-s17': ['Downloaded at 11:00.', 'Wildbloom deletes the shared copy when it can reach your online node. This computer needs to be on to delete it.', ['Done']],
-    'share-s18': ['Downloaded at 11:00.', keep, ['Stop sharing…', 'Done']],
+    'share-s14': ['Sent. Waiting for them to confirm saving it.', `Wildbloom deletes the shared copy once they confirm saving it, or by ${clockTime(nowSeconds + 86400)} tomorrow. This computer needs to be on to delete it.`, ['Stop sharing…', 'Done']],
+    'share-s15': ['Sent. Waiting for them to confirm saving it.', keep, ['Stop sharing…', 'Done']],
+    'share-s7': ['They may have saved it. No confirmation received.', keep, ['Stop sharing…', 'Done']],
+    'share-s16': ['They confirmed saving it at 11:00.', 'The shared copy is deleted, so the link no longer works.', ['Done']],
+    'share-s17': ['They confirmed saving it at 11:00.', 'Wildbloom deletes the shared copy when it can reach your online node. This computer needs to be on to delete it.', ['Done']],
+    'share-s18': ['They confirmed saving it at 11:00.', keep, ['Stop sharing…', 'Done']],
   };
   for (const [state, [statusText, bodyText, buttonTexts]] of Object.entries(cases)) {
     const page = await harness(state, { width: 400, height: 600, scheme: 'light' });
@@ -1803,7 +1804,7 @@ scenario('declutter 24 to 26: sharing settings', async () => {
   const page = await settingsPage({ scheme: 'dark' });
   const titles = await page.locator('#drop-settings .drop-setting-title').allTextContents();
   assert.deepEqual(titles, ['Online node', 'This computer', 'Wildbloom folder', 'Sharing', 'Receiving files', 'Recovery key']);
-  const group = page.getByRole('group', { name: "When they've downloaded it" });
+  const group = page.getByRole('group', { name: "When they confirm saving it" });
   assert.equal(await group.count(), 1);
   assert.equal(await group.getByRole('radio', { name: 'Delete the shared copy' }).isChecked(), true);
   assert.equal(await group.getByRole('radio', { name: 'Keep it until it expires' }).isChecked(), false);
@@ -1811,7 +1812,7 @@ scenario('declutter 24 to 26: sharing settings', async () => {
   assert.equal(await select.inputValue(), '86400');
   assert.deepEqual(await select.locator('option').allTextContents(), ['1 hour', '24 hours', '7 days']);
   assert.equal(await page.locator('#settings-form #drop-settings').count(), 0);
-  assert.match(await text(page.locator('#drop-sharing-hint')), /^Wildbloom can only tell they've downloaded a file within 10 minutes of making its link\. If it can't tell, the shared copy stays until it expires\. Changes apply to files you share from now on\.$/);
+  assert.match(await text(page.locator('#drop-sharing-hint')), /^They can confirm saving a file within 10 minutes of making its link\. Without confirmation, the shared copy stays until it expires\. Changes apply to files you share from now on\.$/);
   assert.equal(await page.locator('#drop-after-download').getAttribute('aria-describedby'), 'drop-sharing-hint');
   assert.equal(await select.getAttribute('aria-describedby'), 'drop-sharing-hint');
   await group.getByRole('radio', { name: 'Keep it until it expires' }).check();
