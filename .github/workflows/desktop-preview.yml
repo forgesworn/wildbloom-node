@@ -72,9 +72,18 @@ jobs:
           sudo apt-get update && sudo apt-get install --yes
           dbus-x11 gnupg jq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
           librsvg2-dev patchelf xvfb
-      - name: Install macOS signature verification tools
+      - name: Check macOS signature verification tools
         if: runner.os == 'macOS'
-        run: brew install gnupg
+        timeout-minutes: 5
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+          if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+            brew install gnupg
+          fi
+          gpg --version
+          gpgv --version
       - name: Use Windows runner signature verification tools
         if: runner.os == 'Windows'
         shell: bash
