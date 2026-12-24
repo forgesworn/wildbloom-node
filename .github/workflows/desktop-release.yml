@@ -204,7 +204,7 @@ jobs:
       - name: Sign nested macOS Tor code with Developer ID
         if: runner.os == 'macOS'
         run: scripts/sign-macos-tor-runtime.sh "$APPLE_SIGNING_IDENTITY" desktop/src-tauri/tor-runtime
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
